@@ -116,13 +116,13 @@
   }
 
   function stopScanner() {
-    if (scanner) scanner.stop().then(() => scanner.clear());
+    if (scanner) scanner.stop().then(() => scanner.clear()).catch(() => {});
   }
 
   function manualBarcodeSearch() {
     const code = document.getElementById('manual-barcode').value.trim();
-    if (code.length === 0) {
-      alert("바코드 숫자를 입력해주세요.");
+    if (!code) {
+      alert("❌ 바코드 숫자를 입력해주세요.");
       return;
     }
     stopScanner();
@@ -130,20 +130,39 @@
   }
 
   async function fetchProductData(barcode) {
+    if (!barcode || barcode.trim() === "") {
+      alert("❌ 유효하지 않은 바코드입니다.");
+      return;
+    }
+
+    const url = `https://world.openbeautyfacts.org/api/v0/product/${barcode}.json`;
+    console.log("📦 요청 URL:", url);
+
     try {
-      const res = await fetch(`https://world.openbeautyfacts.org/api/v0/product/${barcode}.json`);
+      const res = await fetch(url);
+      console.log("✅ 상태 코드:", res.status);
+      if (!res.ok) {
+        throw new Error(`❌ HTTP 오류! 상태 코드: ${res.status}`);
+      }
+
       const data = await res.json();
+      console.log("🔍 응답 데이터:", data);
+
       if (data.status === 1) {
         const product = data.product;
         document.getElementById('product-name').innerText = product.product_name || "이름 없음";
         document.getElementById('product-company').innerText = product.brands || "브랜드 정보 없음";
         navigate('product');
       } else {
-        alert(`❌ 해당 바코드의 상품 정보가 없습니다. (${barcode})`);
+        if (data.status_verbose?.includes("product found with a different product type")) {
+          alert("❌ 이 제품은 화장품이 아닌 다른 카테고리에 등록되어 있습니다.");
+        } else {
+          alert(`❌ 해당 바코드의 상품 정보가 없습니다. (${barcode})`);
+        }
         navigate('home');
       }
     } catch (error) {
-      console.error("API 호출 오류:", error);
+      console.error("🚨 API 호출 오류:", error);
       alert('🚨 네트워크 오류 또는 잘못된 바코드입니다.');
       navigate('home');
     }
